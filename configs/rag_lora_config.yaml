@@ -1,0 +1,72 @@
+# Configuration for LoRA/full-finetune training on RAG-augmented datasets
+
+model:
+  name: "meta-llama/Meta-Llama-3-8B-Instruct"
+  torch_dtype: "bfloat16"
+  device_map: "auto"
+  load_in_4bit: true
+  use_flash_attention: true
+
+lora:
+  r: 16
+  lora_alpha: 32
+  lora_dropout: 0.05
+  target_modules:
+    - "q_proj"
+    - "k_proj"
+    - "v_proj"
+    - "o_proj"
+    - "gate_proj"
+    - "up_proj"
+    - "down_proj"
+  bias: "none"
+  task_type: "CAUSAL_LM"
+
+full_finetune:
+  learning_rate: 1.0e-5
+  num_train_epochs: 3
+  per_device_train_batch_size: 1
+  gradient_accumulation_steps: 16
+
+training:
+  seed: 42
+  output_dir: "./checkpoints"
+  per_device_train_batch_size: 4
+  per_device_eval_batch_size: 8
+  gradient_accumulation_steps: 4
+  learning_rate: 2.0e-4
+  lr_scheduler_type: "cosine"
+  warmup_ratio: 0.1
+  num_train_epochs: 3
+  optim: "paged_adamw_8bit"
+  weight_decay: 0.01
+  max_grad_norm: 1.0
+  logging_steps: 10
+  save_strategy: "epoch"
+  evaluation_strategy: "epoch"
+  save_total_limit: 2
+  load_best_model_at_end: true
+  metric_for_best_model: "eval_loss"
+  greater_is_better: false
+  bf16: true
+  fp16: false
+  dataloader_num_workers: 4
+  remove_unused_columns: false
+  report_to: "none"
+
+data:
+  train_mcq_path: "data/train_dataset_mcq_rag.csv"
+  train_saq_path: "data/train_dataset_saq_rag.csv"
+  test_mcq_path: "data/test_dataset_mcq_rag.csv"
+  test_saq_path: "data/test_dataset_saq_rag.csv"
+  max_seq_length: 512
+  validation_split: 0.1
+  mcq:
+    answer_format: "json"
+  saq:
+    use_english_question: true
+    max_answer_length: 64
+
+paths:
+  cache_dir: "./cache"
+  checkpoint_dir: "./checkpoints"

@@ -1,0 +1,225 @@
+# =============================================================================
+# CulturalBench Research Experiments Configuration
+# Supports: Full Fine-Tuning, LoRA, Prompt Tuning, Sequence Adapters
+# =============================================================================
+
+# Base Model Configuration
+model:
+  name: "meta-llama/Meta-Llama-3-8B-Instruct"
+  torch_dtype: "bfloat16"
+  device_map: "auto"
+  use_flash_attention: true  # Enable if available
+
+# =============================================================================
+# Training Method Configurations
+# =============================================================================
+
+# Full Fine-Tuning Configuration
+full_finetune:
+  enabled: false  # Requires significant VRAM (40GB+)
+  freeze_embeddings: false
+  gradient_checkpointing: true
+  # Training hyperparameters
+  learning_rate: 1.0e-5  # Lower LR for full fine-tuning
+  weight_decay: 0.01
+  warmup_ratio: 0.1
+  num_train_epochs: 3
+  per_device_train_batch_size: 1
+  gradient_accumulation_steps: 16
+
+# LoRA Configuration (Default)
+lora:
+  enabled: true
+  r: 16                    # LoRA rank (4, 8, 16, 32, 64)
+  lora_alpha: 32           # Alpha (typically 2*r)
+  lora_dropout: 0.05
+  target_modules:
+    - "q_proj"
+    - "k_proj"
+    - "v_proj"
+    - "o_proj"
+    - "gate_proj"
+    - "up_proj"
+    - "down_proj"
+  modules_to_save: null    # Additional modules to train (e.g., ["lm_head"])
+  bias: "none"             # 'none', 'all', 'lora_only'
+  task_type: "CAUSAL_LM"
+  use_rslora: false        # Rank-stabilized LoRA
+  use_dora: false          # Weight-decomposed LoRA
+  # Training hyperparameters
+  learning_rate: 2.0e-4
+  weight_decay: 0.01
+  warmup_ratio: 0.1
+  num_train_epochs: 3
+  per_device_train_batch_size: 4
+  gradient_accumulation_steps: 4
+
+# Prompt Tuning Configuration
+prompt_tuning:
+  enabled: false
+  num_virtual_tokens: 20   # Number of soft prompt tokens
+  prompt_tuning_init: "TEXT"  # 'RANDOM' or 'TEXT'
+  prompt_tuning_init_text: "Answer the following cultural knowledge question:"
+  tokenizer_name_or_path: null  # Use model's tokenizer if null
+  # Training hyperparameters
+  learning_rate: 3.0e-2    # Higher LR for prompt tuning
+  weight_decay: 0.0
+  warmup_ratio: 0.0
+  num_train_epochs: 5
+  per_device_train_batch_size: 8
+  gradient_accumulation_steps: 2
+
+# Prefix Tuning Configuration
+prefix_tuning:
+  enabled: false
+  num_virtual_tokens: 30
+  encoder_hidden_size: 512
+  prefix_projection: true
+  # Training hyperparameters
+  learning_rate: 5.0e-3
+  weight_decay: 0.0
+  warmup_ratio: 0.05
+  num_train_epochs: 5
+  per_device_train_batch_size: 8
+  gradient_accumulation_steps: 2
+
+# (IA)³ - Infused Adapter by Inhibiting and Amplifying Inner Activations
+ia3:
+  enabled: false
+  target_modules:
+    - "k_proj"
+    - "v_proj"
+    - "down_proj"
+  feedforward_modules:
+    - "down_proj"
+  # Training hyperparameters
+  learning_rate: 1.0e-3
+  weight_decay: 0.0
+  warmup_ratio: 0.1
+  num_train_epochs: 5
+  per_device_train_batch_size: 8
+  gradient_accumulation_steps: 2
+
+# Bottleneck Adapters Configuration (Sequence Adapters)
+adapters:
+  enabled: false
+  adapter_type: "bottleneck"  # 'bottleneck', 'parallel', 'scaled_parallel'
+  reduction_factor: 16        # Bottleneck dimension = hidden_size / reduction_factor
+  non_linearity: "relu"
+  original_ln_before: true
+  original_ln_after: true
+  residual_before_ln: true
+  adapter_residual_before_ln: false
+  ln_before: false
+  ln_after: false
+  mh_adapter: false
+  output_adapter: true
+  # Training hyperparameters
+  learning_rate: 1.0e-4
+  weight_decay: 0.01
+  warmup_ratio: 0.1
+  num_train_epochs: 5
+  per_device_train_batch_size: 4
+  gradient_accumulation_steps: 4
+
+# =============================================================================
+# General Training Configuration
+# =============================================================================
+
+training:
+  seed: 42
+  output_dir: "./checkpoints"
+  
+  # Optimization
+  optim: "paged_adamw_8bit"  # Use adamw_torch for full fine-tuning
+  max_grad_norm: 1.0
+  lr_scheduler_type: "cosine"
+  
+  # Logging and saving
+  logging_steps: 10
+  save_strategy: "epoch"
+  evaluation_strategy: "epoch"
+  save_total_limit: 2
+  load_best_model_at_end: true
+  metric_for_best_model: "eval_loss"
+  greater_is_better: false
+  
+  # Mixed precision
+  bf16: true
+  fp16: false
+  
+  # Misc
+  dataloader_num_workers: 4
+  remove_unused_columns: false
+  group_by_length: false
+
+# =============================================================================
+# Data Configuration
+# =============================================================================
+
+data:
+  train_mcq_path: "data/train_dataset_mcq.csv"
+  train_saq_path: "data/train_dataset_saq.csv"
+  test_mcq_path: "data/test_dataset_mcq.csv"
+  test_saq_path: "data/test_dataset_saq.csv"
+  
+  max_seq_length: 512
+  validation_split: 0.1
+  
+  mcq:
+    use_choices_in_prompt: true
+    shuffle_choices: false
+    answer_format: "json"
+  
+  saq:
+    use_english_question: true
+    max_answer_length: 64
+
+# =============================================================================
+# Inference Configuration
+# =============================================================================
+
+inference:
+  # Default generation parameters
+  max_new_tokens: 64
+  temperature: 0.1
+  top_p: 0.9
+  top_k: 50
+  do_sample: false
+  num_beams: 1
+  repetition_penalty: 1.0
+  
+  # Self-consistency configuration
+  self_consistency:
+    enabled: false
+    num_samples: 5          # Number of samples for majority voting
+    temperature: 0.7        # Higher temp for diversity
+    top_p: 0.95
+    do_sample: true
+
+# =============================================================================
+# Experiment Tracking
+# =============================================================================
+
+experiment:
+  name: "culturalbench_research"
+  wandb:
+    enabled: false
+    project: "culturalbench"
+    entity: null
+  
+  # Ablation studies
+  ablations:
+    lora_ranks: [4, 8, 16, 32, 64]
+    prompt_lengths: [10, 20, 30, 50]
+    adapter_reductions: [8, 16, 32, 64]
+
+# =============================================================================
+# Paths
+# =============================================================================
+
+paths:
+  cache_dir: "./cache"
+  output_dir: "./outputs"
+  checkpoint_dir: "./checkpoints"
+  submission_dir: "./submissions"

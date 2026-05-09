@@ -1,0 +1,53 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# Environments
+.env
+.venv/
+venv/
+env/
+*.egg-info/
+
+# Model/checkpoint artifacts
+checkpoints/
+cache/
+models--*/
+*.safetensors
+*.bin
+*.pt
+*.pth
+
+# Large retrieval artifacts
+rag_data/*.index
+rag_data/*.xml
+rag_data/*.json
+
+# Generated outputs
+logs/
+outputs/
+submissions/
+experiment_results/
+wandb/
+
+# Local/runtime files
+.locks/
+*.log
+*.out
+*.err
+*.tmp
+
+# Accidental shell-created directory from earlier setup
+{src,configs,notebooks,scripts,outputs,checkpoints}/
+
+# OS/editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
